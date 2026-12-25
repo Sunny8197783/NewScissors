@@ -61,15 +61,15 @@ h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); font-weight: 900; letter-spac
 <script>
 // 새 판을 올린 뒤에 예전 파일이 섞이지 않게, 만든 때(1798195024, build_web.sh 가 채운다)를 모든 주소에 붙인다
 const plainFetch = window.fetch;
-window.fetch = (u, o) => plainFetch(typeof u === 'string' && !/^(blob|data):/.test(u) ? `${u}?v=1798195024` : u, o);
+window.fetch = (u, o) => plainFetch(typeof u === 'string' && !/^(blob|data):/.test(u) ? `${u}?v=1798196847` : u, o);
 // 음악과 게임이 저마다 여는 소리 장치를 모아 둔다. 다른 탭으로 가면 함께 재운다
 const sounds = [], RealAudio = window.AudioContext;
 if (RealAudio) window.AudioContext = class extends RealAudio { constructor(...a) { super(...a); sounds.push(this); } };
 </script>
-<script src="music/list.js?v=1798195024"></script>
-<script src="music.js?v=1798195024"></script>
-<script src="shaders.js?v=1798195024"></script>
-<script src="index.js?v=1798195024"></script>
+<script src="music/list.js?v=1798196847"></script>
+<script src="music.js?v=1798196847"></script>
+<script src="shaders.js?v=1798196847"></script>
+<script src="index.js?v=1798196847"></script>
 <script>
 const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":61891328,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 // 고도가 청하는 것과 같은 화면 조건(Tools/web/play.mjs 의 probe.context 로 확인). 그래픽 카드가 둘이면 빠른 쪽을 부탁한다
