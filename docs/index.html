@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>차원의 가위</title>
+<meta name="description" content="화면을 오리고, 접고, 꿰매는 액션 게임. 설치 없이 바로 플레이합니다.">
+<meta property="og:title" content="차원의 가위">
+<meta property="og:description" content="화면을 오리고, 접고, 꿰매는 액션 게임. 설치 없이 바로 플레이합니다.">
+<meta property="og:image" content="https://sunny8197783.github.io/NewScissors/cover.jpg">
+<meta property="og:url" content="https://sunny8197783.github.io/NewScissors/">
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+html, body { height: 100%; }
+body { background: #030306; color: #e9e2d2; overflow: hidden; touch-action: none; font-family: "Noto Serif KR", "Nanum Myeongjo", "Apple SD Gothic Neo", "Malgun Gothic", serif; word-break: keep-all; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px; box-sizing: border-box; text-align: center; background: #030306 url("cover.jpg") center / cover no-repeat; transition: opacity .6s; }
+#cover::before { content: ""; position: absolute; inset: 0; background: rgba(3, 3, 6, .58); }
+#cover > * { position: relative; }
+#cover.gone { opacity: 0; pointer-events: none; }
+h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); font-weight: 900; letter-spacing: .04em; }
+#keys { margin: 0; display: grid; grid-template-columns: auto auto; gap: 8px 22px; font: 500 clamp(15px, 1vw, 22px)/1.5 "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; text-align: left; }
+#keys dt { color: #e3b95e; text-align: right; }
+#keys dd { margin: 0; }
+#bar { width: min(420px, 78vw); height: 4px; background: rgba(233, 226, 210, .22); overflow: hidden; }
+#bar i { display: block; height: 100%; width: 100%; background: #e3b95e; transform: scaleX(0); transform-origin: left; }
+#note { margin: 0; min-height: 1.6em; font: 500 clamp(15px, .95vw, 21px)/1.6 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; max-width: 34em; }
+#go { display: none; gap: 14px; flex-wrap: wrap; justify-content: center; }
+#go button { font: 700 clamp(18px, 1.25vw, 28px)/1 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; padding: 18px 36px; color: #14100a; background: #e3b95e; border: 2px solid #e3b95e; border-radius: 4px; cursor: pointer; }
+#go button:hover { background: #f1cd7c; }
+#go #small { color: #e9e2d2; background: rgba(3, 3, 6, .5); border-color: rgba(233, 226, 210, .6); }
+#go #small:hover { background: rgba(233, 226, 210, .18); }
+#go button:focus-visible { outline: 3px solid #e9e2d2; outline-offset: 4px; }
+@media (max-aspect-ratio: 3/2) { #bar { margin-top: 26px; } #note { margin-top: 10px; } }   /* 찢긴 종이 가장자리에 글이 걸치지 않게 */
+/* 가로로 넓은 창: 제목은 그림 속 액자 한가운데에, 나머지는 액자 아래에 놓는다. 액자는 그림의 가로 44%, 세로 32% 에 있다 */
+@media (min-aspect-ratio: 3/2) {
+  #cover { justify-content: flex-start; gap: clamp(10px, 2vh, 20px); padding: 0 12vw 0 0; }
+  h1 { box-sizing: border-box; height: 61vh; padding-top: 3vh; display: flex; align-items: center; font-size: clamp(40px, 7.4vw, 150px); }
+  #keys { order: 1; gap: clamp(2px, .7vh, 8px) 22px; }
+}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">이 브라우저에서는 게임 화면을 그릴 수 없습니다.</canvas>
+<div id="cover">
+  <h1>차원의 가위</h1>
+  <dl id="keys">
+    <dt>A D, Space</dt><dd>걷기, 뛰기</dd>
+    <dt>왼쪽 끌기</dt><dd>화면 접기 (클릭하거나 3초 지나면 펴짐)</dd>
+    <dt>오른쪽 끌기</dt><dd>화면 오리기 (왼쪽 클릭으로 붙이기)</dd>
+  </dl>
+  <div id="bar" role="progressbar" aria-label="불러오는 중" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="note" role="status">불러오는 중입니다</p>
+  <noscript>자바스크립트를 켜야 플레이할 수 있습니다.</noscript>
+  <div id="go"><button id="full" type="button">전체 화면으로 시작</button><button id="small" type="button">창에서 시작</button></div>
+</div>
+<script>
+// 새 판을 올린 뒤에 예전 파일이 섞이지 않게, 만든 때(1798195024, build_web.sh 가 채운다)를 모든 주소에 붙인다
+const plainFetch = window.fetch;
+window.fetch = (u, o) => plainFetch(typeof u === 'string' && !/^(blob|data):/.test(u) ? `${u}?v=1798195024` : u, o);
+// 음악과 게임이 저마다 여는 소리 장치를 모아 둔다. 다른 탭으로 가면 함께 재운다
+const sounds = [], RealAudio = window.AudioContext;
+if (RealAudio) window.AudioContext = class extends RealAudio { constructor(...a) { super(...a); sounds.push(this); } };
+</script>
+<script src="music/list.js?v=1798195024"></script>
+<script src="music.js?v=1798195024"></script>
+<script src="shaders.js?v=1798195024"></script>
+<script src="index.js?v=1798195024"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":61891328,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+// 고도가 청하는 것과 같은 화면 조건(Tools/web/play.mjs 의 probe.context 로 확인). 그래픽 카드가 둘이면 빠른 쪽을 부탁한다
+const GL_ATTRS = { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+const cover = document.getElementById('cover'), bar = document.querySelector('#bar i'), box = document.getElementById('bar');
+const note = document.getElementById('note'), go = document.getElementById('go'), canvas = document.getElementById('canvas');
+const lost = '게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.';
+let dead = false, broken = false, playing = false;   // 받다가 끊김, 그래픽 장치가 멈춤, 게임이 도는 중
+const fail = (text) => { dead = true; note.textContent = text; box.style.display = 'none'; go.style.display = 'none'; cover.classList.remove('gone'); };
+
+// 오른쪽 끌기가 가위질이다. 메뉴가 뜨거나 페이지가 움직이면 안 된다.
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// 전체 화면에서는 Esc 도 게임이 받는다(일시정지). 전체 화면을 끄려면 Esc 를 길게 누르거나 F11.
+window.scissorsFull = async (on) => {
+  try {
+    if (!on) return document.fullscreenElement && await document.exitFullscreen();
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await navigator.keyboard?.lock?.(['Escape']);
+  } catch (err) {
+    console.warn('전체 화면으로 바꾸지 못함', err);
+  }
+};
+const refocus = () => { canvas.blur(); canvas.focus(); };   // 초점을 잃었다 얻으면 게임이 스스로 멈춘다
+document.addEventListener('fullscreenchange', () => { if (playing && !document.fullscreenElement) refocus(); });
+document.addEventListener('visibilitychange', () => { for (const c of sounds) document.hidden ? c.suspend() : c.resume(); });
+// 고도보다 먼저 듣는다. 고도는 영어 알림창만 띄운다
+canvas.addEventListener('webglcontextlost', (e) => { e.stopImmediatePropagation(); broken = true; playing = false; fail('그래픽 장치가 멈췄습니다. 새로 고침해 주세요.'); });
+// Ctrl+W 를 잘못 눌러 판이 날아가지 않게 한 번 묻는다
+addEventListener('beforeunload', (e) => { if (playing) e.preventDefault(); });
+
+async function boot() {
+  if (Engine.getMissingFeatures({ threads: false }).length) {
+    return fail('이 브라우저는 3D 화면(WebGL 2)을 지원하지 않습니다. 컴퓨터의 최신 크롬이나 엣지로 열어 주세요.');
+  }
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches)) {
+    return fail('키보드와 마우스가 필요한 게임입니다. 컴퓨터에서 열어 주세요.');
+  }
+  let ready = false;
+  const show = (now, all) => {
+    if (ready || dead) return;                  // 다 받은 뒤에도 한 번 더 불린다
+    const k = all > 0 ? now / all : 0;
+    bar.style.transform = `scaleX(${k})`;
+    box.setAttribute('aria-valuenow', Math.round(k * 100));
+    note.textContent = all > 0 ? `불러오는 중입니다 ${Math.round(now / 1048576)} / ${Math.round(all / 1048576)}MB` : '불러오는 중입니다';
+  };
+  const base = CONFIG.executable, pack = CONFIG.mainPack || `${base}.pck`;
+  const engine = new Engine(Object.assign(CONFIG, { onProgress: show }));
+  // 엔진 파일을 못 받으면 init 은 끝나지 않고 처리되지 않은 오류만 남긴다
+  const watch = () => fail(lost);
+  addEventListener('unhandledrejection', watch);
+  // 내려받는 동안 셰이더도 미리 만들어 둔다. 실패해도 게임은 그 자리에서 만들며 돈다(?raw 는 시험용)
+  const paint = location.search.includes('raw') ? null : window.ScissorsShaders?.begin(canvas, 'shaders.json', GL_ATTRS).catch((err) => console.warn(err));
+  try {
+    // 다 받은 뒤에 눌러 시작한다. 브라우저는 누르기 전에는 소리를 내지 못한다.
+    await Promise.all([engine.init(base), engine.preloadFile(pack, pack)]);
+    removeEventListener('unhandledrejection', watch);
+    ready = true;
+    const painted = await paint;
+    for (let all = paint ? ScissorsShaders.left() : 0, n = all; n > 0; n = ScissorsShaders.left()) {
+      note.textContent = `그림을 준비하는 중입니다 ${all - n} / ${all}`;
+      bar.style.transform = `scaleX(${(all - n) / all})`;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    if (broken) return;
+    note.textContent = paint && !painted ? '이 브라우저에서는 막이 처음 열릴 때 오래 멈출 수 있습니다. 크롬이나 엣지를 권합니다.' : '소리를 켜고 시작해 주세요';
+    box.style.display = '';
+    box.style.visibility = 'hidden';
+    go.style.display = 'flex';
+    document.getElementById('full').focus();
+    await new Promise((ok) => go.addEventListener('click', (e) => {
+      if (!e.target.id || e.target === go) return;
+      try { ScissorsMusic.wake(); } catch (err) { console.warn('음악 없이 시작함', err); }
+      if (e.target.id === 'full') scissorsFull(true);
+      ok();
+    }));
+    if (broken) return;
+    go.style.display = 'none';
+    note.textContent = '무대를 준비하고 있습니다';
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 30)));
+    await engine.start({ mainPack: pack, args: ['--main-pack', pack].concat(CONFIG.args || []) });
+    cover.classList.add('gone');
+    canvas.focus();
+    playing = true;
+  } catch (err) {
+    console.error(err);
+    fail(lost);
+  }
+}
+boot().catch((err) => { console.error(err); fail(lost); });
+</script>
+</body>
+</html>
+
